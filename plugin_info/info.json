@@ -13,8 +13,8 @@
 	"author": "Loïc",
 	"require": "3.0",
 	"category": "multimedia",
-	"changelog": "https://doc.jeedom.com/#language#/plugins/multimedia/denonavr/changelog",
-	"documentation": "https://doc.jeedom.com/#language#/plugins/multimedia/denonavr/",
+	"changelog": "https://doc.jeedom.com/plugins/multimedia/denonavr/#language#/changelog",
+	"documentation": "https://doc.jeedom.com/plugins/multimedia/denonavr/#language#/",
 	"language": [
 		"de_DE",
 		"en_US",
@@ -32,6 +32,6 @@
 		"mobile",
 		"v4"
 	],
-	"changelog_beta": "https://doc.jeedom.com/#language#/plugins/multimedia/denonavr/beta/changelog",
-	"documentation_beta": "https://doc.jeedom.com/#language#/plugins/multimedia/denonavr/beta"
+	"changelog_beta": "https://doc.jeedom.com/plugins/multimedia/denonavr/beta/#language#/changelog",
+	"documentation_beta": "https://doc.jeedom.com/plugins/multimedia/denonavr/beta/#language#/"
 }
