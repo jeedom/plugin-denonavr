@@ -38,12 +38,124 @@ class denonavr extends eqLogic {
 	/*     * ***********************Methode static*************************** */
 	
 	/**
-	 * Tâche cron exécutée toutes les 15 minutes par Jeedom pour rafraîchir l'état
-	 * de tous les amplificateurs Denon activés.
+	 * Chaque minute : rafraîchit l'état des amplificateurs en mode Heos. Quand un ampli est injoignable et que
+	 * le démon guette son retour, une lecture tous les quarts d'heure suffit (chaque échec bloque quelques secondes).
+	 */
+	public static function cron() {
+		$deamon = self::deamon_info();
+		$skipUnreachable = ($deamon['state'] == 'ok' && intval(date('i')) % 15 != 0);
+		foreach (eqLogic::byType('denonavr', true) as $eqLogic) {
+			if ($eqLogic->isHeos() && !($skipUnreachable && intval($eqLogic->getCache('unreachable', 0)) >= 2)) {
+				$eqLogic->updateInfo();
+			}
+		}
+	}
+
+	/**
+	 * Toutes les 15 minutes : rafraîchit l'état des amplificateurs en mode Standard.
 	 */
 	public static function cron15() {
 		foreach (eqLogic::byType('denonavr', true) as $eqLogic) {
-			$eqLogic->updateInfo();
+			if (!$eqLogic->isHeos()) {
+				$eqLogic->updateInfo();
+			}
+		}
+	}
+	
+	/**
+	 * Adresses des amplificateurs à écouter : équipements actifs en mode Heos.
+	 */
+	public static function getDeamonDevices() {
+		$ips = array();
+		foreach (eqLogic::byType('denonavr', true) as $eqLogic) {
+			$ip = trim($eqLogic->getConfiguration('ip'));
+			if ($eqLogic->isHeos() && $ip != '') {
+				$ips[$ip] = $ip;
+			}
+		}
+		sort($ips);
+		return $ips;
+	}
+
+	public static function deamon_info() {
+		$return = array('log' => 'denonavrd', 'state' => 'nok', 'launchable' => 'ok');
+		$pidFile = jeedom::getTmpFolder('denonavr') . '/deamon.pid';
+		if (file_exists($pidFile)) {
+			$pid = intval(trim(file_get_contents($pidFile)));
+			if ($pid > 0 && @posix_getsid($pid)) {
+				$return['state'] = 'ok';
+			} else {
+				@unlink($pidFile);
+			}
+		}
+		if (count(self::getDeamonDevices()) == 0) {
+			$return['launchable'] = 'nok';
+			$return['launchable_message'] = __('Aucun amplificateur actif en mode Heos', __FILE__);
+		}
+		return $return;
+	}
+
+	public static function deamon_start() {
+		self::deamon_stop();
+		$info = self::deamon_info();
+		if ($info['launchable'] != 'ok') {
+			throw new Exception($info['launchable_message']);
+		}
+		$folder = jeedom::getTmpFolder('denonavr');
+		$configFile = $folder . '/deamon.json';
+		// La clé API passe par un fichier protégé plutôt que par la ligne de commande
+		@unlink($configFile);
+		touch($configFile);
+		chmod($configFile, 0600);
+		file_put_contents($configFile, json_encode(array(
+			'apikey' => jeedom::getApiKey('denonavr'),
+			'callback' => network::getNetworkAccess('internal', 'http:127.0.0.1:port:comp') . '/plugins/denonavr/core/php/jeeDenonavr.php',
+			'devices' => self::getDeamonDevices(),
+		)));
+		$cmd = 'python3 ' . escapeshellarg(realpath(dirname(__FILE__) . '/../../resources/denonavrd/denonavrd.py'));
+		$cmd .= ' --config ' . escapeshellarg($configFile);
+		$cmd .= ' --pid ' . escapeshellarg($folder . '/deamon.pid');
+		$cmd .= ' --loglevel ' . escapeshellarg(log::convertLogLevel(log::getLogLevel('denonavr')));
+		exec($cmd . ' >> ' . log::getPathToLog('denonavrd') . ' 2>&1 &');
+		for ($i = 0; $i < 10; $i++) {
+			sleep(1);
+			$info = self::deamon_info();
+			if ($info['state'] == 'ok') {
+				message::removeAll('denonavr', 'unableStartDeamon');
+				return true;
+			}
+		}
+		log::add('denonavr', 'error', __('Impossible de lancer le démon, consultez le log denonavrd', __FILE__), 'unableStartDeamon');
+		return false;
+	}
+
+	public static function deamon_stop() {
+		$pidFile = jeedom::getTmpFolder('denonavr') . '/deamon.pid';
+		if (file_exists($pidFile)) {
+			$pid = intval(trim(file_get_contents($pidFile)));
+			if ($pid > 0) {
+				system::kill($pid);
+			}
+			@unlink($pidFile);
+		}
+	}
+
+	/**
+	 * Relance le démon s'il tourne avec une autre liste d'amplificateurs que la liste actuelle.
+	 */
+	public static function refreshDeamon() {
+		$info = self::deamon_info();
+		if ($info['state'] != 'ok') {
+			return;
+		}
+		$config = json_decode(@file_get_contents(jeedom::getTmpFolder('denonavr') . '/deamon.json'), true);
+		if (is_array($config) && $config['devices'] == self::getDeamonDevices()) {
+			return;
+		}
+		if ($info['launchable'] == 'ok') {
+			self::deamon_start();
+		} else {
+			self::deamon_stop();
 		}
 	}
 	
@@ -274,6 +386,38 @@ class denonavr extends eqLogic {
 		$cmd->setEqLogic_id($this->getId());
 		$cmd->save();
 		
+		// Commande action (liste) : choix du mode audio, zone principale des modèles HEOS uniquement
+		if ($this->isHeos() && $this->getConfiguration('zone', 'main') == 'main') {
+			// Commande info reliée à la liste, pour qu'elle affiche le mode en cours
+			$cmd = $this->getCmd(null, 'sound_mode_key');
+			if (!is_object($cmd)) {
+				$cmd = new denonavrCmd();
+				$cmd->setLogicalId('sound_mode_key');
+				$cmd->setName(__('Etat mode audio', __FILE__));
+				$cmd->setIsVisible(0);
+			}
+			$cmd->setType('info');
+			$cmd->setSubType('string');
+			$cmd->setEqLogic_id($this->getId());
+			$cmd->save();
+			$sound_mode_key_id = $cmd->getId();
+
+			$cmd = $this->getCmd(null, 'sound_mode_set');
+			if (!is_object($cmd)) {
+				$cmd = new denonavrCmd();
+				$cmd->setLogicalId('sound_mode_set');
+				$cmd->setName(__('Choix mode audio', __FILE__));
+				$cmd->setIsVisible(1);
+				// Valeur vide : affichée quand le mode en cours n'est pas reconnu, sans effet si on la choisit
+				$cmd->setConfiguration('listValue', '|' . __('Inconnu', __FILE__) . ';AUTO|Auto;DIRECT|Direct;STEREO|' . __('Stéréo', __FILE__) . ';MOVIE|' . __('Film', __FILE__) . ';MUSIC|' . __('Musique', __FILE__) . ';GAME|' . __('Jeu', __FILE__));
+			}
+			$cmd->setType('action');
+			$cmd->setSubType('select');
+			$cmd->setEqLogic_id($this->getId());
+			$cmd->setValue($sound_mode_key_id);
+			$cmd->save();
+		}
+
 		// Table de correspondance des identifiants de modèles historiques (API Standard port 80)
 		$convert = array('3' => '2', '8' => '2', '9' => '2', '6' => '5', '11' => '5', '12' => '5', '13' => '5');
 		
@@ -432,7 +576,53 @@ class denonavr extends eqLogic {
 			}
 			$this->updateInfo();
 		}
-		
+		self::refreshDeamon();
+	}
+
+	public function postRemove() {
+		self::refreshDeamon();
+	}
+
+	/**
+	 * Applique les changements annoncés par l'ampli (voir core/php/jeeDenonavr.php).
+	 *
+	 * @param array $_changes logicalId de la commande info => valeur
+	 */
+	public function applyChanges($_changes) {
+		// L'ampli vient de parler : une lecture HTTP encore en échec pendant son démarrage ne doit pas le déclarer éteint
+		$this->setCache('unreachable', 0);
+		foreach (array('power_state', 'input', 'volume', 'mute_state', 'sound_mode') as $logicalId) {
+			if (isset($_changes[$logicalId])) {
+				$this->checkAndUpdateCmd($logicalId, $_changes[$logicalId]);
+			}
+		}
+		if (isset($_changes['sound_category'])) {
+			$this->setCache('sound_category', $_changes['sound_category']);
+		}
+		if (isset($_changes['sound_mode'])) {
+			$this->setCache('sound_mode', $_changes['sound_mode']);
+		}
+		if (isset($_changes['sound_category']) || isset($_changes['sound_mode'])) {
+			$this->updateSoundModeKey();
+		}
+	}
+
+	/**
+	 * Déduit le choix correspondant de la liste des modes audio : le libellé suffit pour Direct et Stéréo,
+	 * les autres dépendent de la catégorie annoncée au démon (un même mode existe en Film, Musique et Jeu).
+	 */
+	private function updateSoundModeKey() {
+		$labels = array('Direct' => 'DIRECT', 'Pure Direct' => 'DIRECT', 'Stereo' => 'STEREO');
+		$categories = array('MOV' => 'MOVIE', 'MUS' => 'MUSIC', 'GAM' => 'GAME', 'PUR' => 'DIRECT');
+		$label = $this->getCache('sound_mode', '');
+		$category = $this->getCache('sound_category', '');
+		$key = '';
+		if (isset($labels[$label])) {
+			$key = $labels[$label];
+		} else if (isset($categories[$category])) {
+			$key = $categories[$category];
+		}
+		$this->checkAndUpdateCmd('sound_mode_key', $key);
 	}
 
 	/**
@@ -702,6 +892,8 @@ class denonavr extends eqLogic {
 		}
 		if (isset($infos['selectSurround'])) {
 			$this->checkAndUpdateCmd('sound_mode', $infos['selectSurround']);
+			$this->setCache('sound_mode', $infos['selectSurround']);
+			$this->updateSoundModeKey();
 		}
 	}
 	
@@ -769,6 +961,12 @@ class denonavrCmd extends cmd {
 					$absVol = 98;
 				}
 				$directCmd = $volPrefix . sprintf('%02d', $absVol);
+			} else if ($this->getLogicalId() == 'sound_mode_set') {
+				$mode = isset($_options['select']) ? trim($_options['select']) : '';
+				if ($mode == '') {
+					return;
+				}
+				$directCmd = 'MS' . str_replace(' ', '%20', $mode);
 			} else if ($this->getLogicalId() == 'mute') {
 				// Bascule du mode muet : relit d'abord l'état réel, qui a pu changer depuis la télécommande
 				$eqLogic->updateInfo(false);
