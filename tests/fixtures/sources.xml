@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<rx><cmd><functionrename>
+<list><name>CBL/SAT</name><rename>CBL/SAT         </rename></list>
+<list><name>DVD</name><rename>Box TV          </rename></list>
+<list><name>Blu-ray</name><rename>PC              </rename></list>
+<list><name>Media Player</name><rename>PC              </rename></list>
+<list><name>CD</name><rename>CD              </rename></list>
+<list><name>NETWORK</name><rename>HEOS Music</rename></list>
+<list><name>TV AUDIO</name><rename>TV Audio        </rename></list>
+</functionrename></cmd><cmd><functiondelete>
+<list><name>CBL/SAT</name><use>1</use></list><list><name>DVD</name><use>1</use></list>
+<list><name>Blu-ray</name><use>1</use></list><list><name>Media Player</name><use>1</use></list>
+<list><name>CD</name><use>0</use></list><list><name>NETWORK</name><use>1</use></list>
+<list><name>TV AUDIO</name><use>1</use></list>
+</functiondelete></cmd></rx>

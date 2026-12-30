@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<rx>
+<cmd><zone1>ON</zone1><zone2>OFF</zone2></cmd>
+<cmd><zone1><source>TV</source></zone1><zone2><source>SOURCE</source></zone2></cmd>
+<cmd><zone1><volume>-48.0</volume><dispvalue>32.0</dispvalue></zone1><zone2><volume>-40</volume><dispvalue> 40</dispvalue></zone2></cmd>
+<cmd><zone1>off</zone1><zone2>off</zone2></cmd>
+<cmd><surround>Direct                                  </surround></cmd>
+</rx>

@@ -12,6 +12,7 @@
 	"licence": "AGPL",
 	"author": "Loïc",
 	"require": "3.0",
+	"hasOwnDeamon": true,
 	"category": "multimedia",
 	"changelog": "https://doc.jeedom.com/plugins/multimedia/denonavr/#language#/changelog",
 	"documentation": "https://doc.jeedom.com/plugins/multimedia/denonavr/#language#/",
