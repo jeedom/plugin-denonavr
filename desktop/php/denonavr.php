@@ -87,7 +87,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
 						<div class="form-group">
 							<label class="col-sm-3 control-label">{{Port}}</label>
 							<div class="col-sm-3">
-								<input type="text" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="port" />
+								<input type="text" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="port" placeholder="{{Automatique}}" />
 							</div>
 						</div>
 						<div class="form-group">
@@ -96,6 +96,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
 								<select type="text" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="zone">
 									<option value="main">Principale</option>
 									<option value="2">2</option>
+									<option value="3">3</option>
 								</select>
 							</div>
 						</div>

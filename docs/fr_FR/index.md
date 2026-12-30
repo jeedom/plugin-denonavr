@@ -18,7 +18,14 @@ Vous retrouvez ici toute la configuration de votre équipement :
 -   **Activer** : permet de rendre votre équipement actif,
 -   **Visible** : rend votre équipement visible sur le dashboard,
 -   **IP** : IP de l’amplificateur denon
--   **Zone** : zone à contrôler (principale ou zone 2)
+-   **Port** : port de l’amplificateur. Laissez vide pour utiliser le port par défaut (80 en mode Standard, 8080 en mode Heos),
+-   **Zone** : zone à contrôler (principale, zone 2 ou zone 3),
+-   **Peut être éteint** : à cocher si l’amplificateur n’est plus joignable en veille. Il est alors considéré comme éteint après deux lectures en échec (30 minutes au plus),
+-   **API Mode** : *Standard* pour les anciens modèles, *Heos* pour les modèles récents compatibles HEOS (AVC-X3700H par exemple)
+
+> **Note**
+>
+> Pour pouvoir allumer l’amplificateur depuis Jeedom, son contrôle réseau doit rester actif en veille (menu Réseau de l’amplificateur)
 
 En dessous vous retrouvez la liste des commandes :
 
